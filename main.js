@@ -35,12 +35,12 @@ const ROOM={},LOAD=new T.TextureLoader();function room(){const w=V.w>V.h*1.05?'l
   ROOM.on=k;m.map.value=t;m.im.value=t.ok?1:0;if(sa<ar)m.cv.value.set(sa/ar,1,(1-sa/ar)/2,0);else{const q=ar/sa;m.cv.value.set(1,q,0,1-q-CY[w]*(1-q));}}
 // ---------- the opening, a short film ----------
 // a: from the television out to the trolley in the velvet room · l: the room, breathing · o0 to o2: into each tray · b0 to b2: the room behind it
-const film=$('#film'),VID={},RECT={p:[[.12,.235,.79,.37],[.12,.37,.79,.473],[.12,.473,.79,.625]],l:[[.50,.32,.77,.49],[.50,.49,.77,.612],[.50,.612,.77,.83]]},AR={p:886/1920,l:1.6},CY={p:.46,l:.5};let way='',here=0;
+const GUEST=!!document.documentElement.dataset.room;const film=$('#film'),VID={},RECT={p:[[.12,.235,.79,.37],[.12,.37,.79,.473],[.12,.473,.79,.625]],l:[[.50,.32,.77,.49],[.50,.49,.77,.612],[.50,.612,.77,.83]]},AR={p:886/1920,l:1.6},CY={p:.46,l:.5};let way='',here=0;
 const ez=x=>x<0?0:x>1?1:x*x*(3-2*x),show=(e,soft)=>{for(const q of film.children){if(q!==e)q.classList.remove('on');}e.classList.toggle('soft',!!soft);e.classList.add('on');};
 function reel(){const w=V.w>V.h*1.05?'l':'p';if(w===way)return;way=w;film.textContent='';for(const k in VID)delete VID[k];
   const pic=(n)=>{const q=new Image();q.alt='';q.src=`v/${w}-${n}.jpg`;film.append(q);return q;},vid=n=>{const e=window.__a,q=n==='a'&&e&&e.dataset.w===w?e:document.createElement('video');if(q===e){film.append(q);return VID[n]=q;}q.muted=true;q.playsInline=true;q.setAttribute('playsinline','');q.setAttribute('muted','');q.disablePictureInPicture=true;q.preload=n==='a'?'auto':'metadata';q.src=`v/${w}-${n}.mp4`;if(n==='l')q.loop=true;film.append(q);return VID[n]=q;};
   VID.p0=pic('first');VID.p1=pic('last');for(const n of['l','a','o0','o1','o2'])vid(n);
-  if(mode!=='intro')return;if(here||calm){arrive();return;}const a=VID.a;let ok=a.currentTime>0?1:0;show(ok?a:VID.p0);if(a.ended){arrive();return;}a.addEventListener('playing',()=>{ok=1;if(!here)show(a);},{once:true});a.addEventListener('timeupdate',()=>{if(a.currentTime>a.duration*.42)settle();});a.addEventListener('ended',arrive,{once:true});a.play().catch(()=>arrive());setTimeout(()=>{if(!ok)arrive();},3500);}
+  if(mode!=='intro')return;if(here||calm||GUEST){if(GUEST)show(VID.p1);arrive();return;}const a=VID.a;let ok=a.currentTime>0?1:0;show(ok?a:VID.p0);if(a.ended){arrive();return;}a.addEventListener('playing',()=>{ok=1;if(!here)show(a);},{once:true});a.addEventListener('timeupdate',()=>{if(a.currentTime>a.duration*.42)settle();});a.addEventListener('ended',arrive,{once:true});a.play().catch(()=>arrive());setTimeout(()=>{if(!ok)arrive();},3500);}
 function settle(){if(!here){here=1;document.body.classList.add('here');}for(const k of['o0','o1','o2'])if(VID[k]&&VID[k].preload!=='auto')VID[k].preload='auto';}
 function arrive(){settle();if(mode!=='intro'||VID.done)return;VID.done=1;const l=VID.l;if(calm){show(VID.p1);return;}const a=VID.a;if(!a.classList.contains('on'))show(VID.p1);l.currentTime=0;l.play().then(()=>{if(mode==='intro'&&!opn)show(l,1);}).catch(()=>{if(mode==='intro')show(VID.p1);});}
 function home(){mode='intro';document.body.dataset.m='intro';film.classList.remove('off');here=0;VID.done=0;opn=null;arrive();}
@@ -120,7 +120,10 @@ const snd=()=>{$('#snd').textContent=A.muted?'Sound off':A.live()?'Sound on':'Ta
 let woke=0;const wake=()=>{if(A.muted)return;A.unlock(true);if(!woke){woke=1;A.ambience(mode!=='toy');}};for(const k of['touchend','pointerup','click','keydown'])addEventListener(k,e=>{if(e.target&&e.target.id==='snd')return;wake();},{capture:true,passive:true});
 A.whenLive(snd);$('#snd').onclick=()=>{if(A.muted){A.setMuted(false);save.set('mute',0);wake();}else if(!A.live())wake();else{A.setMuted(true);save.set('mute',1);}snd();};A.setMuted(!!save.get('mute',0));snd();setInterval(snd,700);
 $('#cab').onclick=()=>{if(mode!=='drawer'||tr)return;A.drawer(0);home();};
-addEventListener('keydown',e=>{if(e.key==='Escape'&&mode==='toy')back();if(mode==='drawer'){if(e.key==='ArrowRight')go(set+1);if(e.key==='ArrowLeft')go(set-1);}});
+// visiting from Future Nostalgia: one button leads back to the room
+function out(){if(!GUEST||tr)return;A.tap();if(window.__room)window.__room();else if(parent!==window)parent.postMessage({cabinet:'close'},'*');else location.href='https://play.beitprod.com/play/';}
+if(GUEST){$('#room').onclick=out;if(parent!==window)parent.postMessage({cabinet:'ready'},'*');}
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(mode==='toy')back();else out();}if(mode==='drawer'){if(e.key==='ArrowRight')go(set+1);if(e.key==='ArrowLeft')go(set-1);}});
 document.addEventListener('visibilitychange',()=>A.suspend(document.hidden));
 // ---------- frame loop ----------
 function physics(d){const L=toys.filter(t=>t.set===set&&t.ok&&t.b),W=[];
