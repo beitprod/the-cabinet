@@ -42,9 +42,33 @@ export const bell=(at=0)=>{for(let i=0;i<17;i++)strike(i%2?[[1410,.5],[3420,.3,.
 export const ice=(p=1)=>{for(let i=0;i<3+Math.random()*2;i++)strike([[2350,.5],[3920,.3,.7],[6100,.18,.5]],{v:.15/(1+i*.7),d:.4,p:p*(.86+Math.random()*.34),at:i*i*.028+i*.03,hit:.9,hf:6800,wet:.4,pan:(Math.random()-.5)*.4});};
 export const hoof=a=>strike([[a?300:252,.9],[a?610:520,.3,.5]],{v:.10,d:.06,hit:.3,hf:900,wet:.2});
 export const thud=(v=1)=>{noise({d:.14,v:1.1*v,f:230,q:.6,t:'lowpass',wet:.1});tone(82,{d:.12,v:.16*v,to:48,wet:.05});noise({d:.09,v:.05*v,f:1500,q:.4,wet:.1});};
-const MAT={plastic:p=>strike(PLASTIC,{v:.13,d:.11,p,hit:.5,hf:2200,wet:.2}),metal:p=>strike(CHROME,{v:.11,d:.42,p,hit:.4,hf:3800,wet:.35}),glass:p=>glassy(.72*p,.09),stone:p=>strike([[760,.7],[1490,.4,.6],[2630,.2,.4]],{v:.16,d:.07,p,hit:.8,hf:3200,wet:.25})};
-let kt=-1;export function knock(m,v){if(!ac||v<.8)return;const n=ac.currentTime;if(n-kt<.035)return;kt=n;(MAT[m]||MAT.plastic)(.9+Math.random()*.22);if(v>=3)thud(.8);}
-export const lift=m=>{buzz(8);noise({d:.3,v:.085,f:900,to:2600,q:.5,a:.1,wet:.3});if(ac)(MAT[m]||MAT.plastic)(1.06);};
+// what each thing is made of, and how it answers a knock. [pitch, loudness, how long it rings]. all of it sits where a phone can play it
+const MAT={
+  plastic:{f:[[430,.45,.9],[930,1,.7],[1490,.75,.5],[2360,.45,.36],[3650,.2,.24]],d:.085,v:.20,hit:.8,hf:2700},
+  shades:{f:[[1240,.6],[1980,.8,.7],[3160,.5,.5],[4900,.2,.35]],d:.045,v:.19,hit:.9,hf:4200},
+  metal:{f:[[640,.35],[1015,.5,.9],[1690,.6,.8],[2790,.4,.6],[4150,.2,.4]],d:.34,v:.10,hit:.6,hf:3800},
+  alu:{f:[[1180,.6],[1930,.7,.8],[3110,.4,.6],[4620,.2,.4]],d:.15,v:.135,hit:.7,hf:4600},
+  glass:{f:[[1420,.7],[2310,.5,.8],[3620,.3,.6],[5300,.14,.4]],d:.5,v:.075,hit:.4,hf:6000},
+  china:{f:[[980,.8],[2130,.6,.7],[3480,.35,.5],[5200,.15,.35]],d:.15,v:.125,hit:.7,hf:3600},
+  leather:{f:[[380,.8],[690,.7,.7],[1250,.4,.5]],d:.06,v:.26,hit:1,hf:1300},
+  tray:{f:[[250,.8],[540,1,.7],[1010,.6,.5],[1720,.3,.36]],d:.10,v:.15,hit:.6,hf:1500}};
+const TRAYS={m:'tray',p:1};
+const CAST={};function cast(id){const c=CAST[id];if(c&&c.sampleRate===ac.sampleRate)return c;const m=MAT[id]||MAT.plastic,r=ac.sampleRate,n=Math.ceil((m.d+.03)*r),b=ac.createBuffer(1,n,r),y=b.getChannelData(0);
+  for(const[f,a,k=1]of m.f){const D=m.d*k,w=2*Math.PI*f/r;for(let i=0;i<n;i++){const t=i/r;if(t>D)break;y[i]+=a*Math.min(1,t/.0012)*Math.exp(-9.2*t/D)*Math.sin(w*i);}}
+  // the touch itself: a grain of noise with the material's own brightness
+  const w=2*Math.PI*m.hf/r,al=Math.sin(w)/1.6,a0=1+al;let x1=0,x2=0,y1=0,y2=0;for(let i=0,N=.013*r|0;i<N;i++){const x=Math.random()*2-1,q=(al*x-al*x2+2*Math.cos(w)*y1-(1-al)*y2)/a0;x2=x1;x1=x;y2=y1;y1=q;y[i]+=q*m.hit*.88*Math.min(1,i/r/.002)*Math.exp(-9.2*i/N);}
+  return CAST[id]=b;}
+function ring(o,k,pan,at=0){const m=MAT[o.m]||MAT.plastic,T=ac.currentTime+at,s=ac.createBufferSource(),g=ac.createGain();s.buffer=cast(MAT[o.m]?o.m:'plastic');s.playbackRate.value=(o.p||1)*(.97+Math.random()*.06);g.gain.value=m.v*FX*k;s.connect(g);bus(g,k>.35?.22:0,pan);s.start(T);}
+// two things meet and both of them are heard. b empty: the wall or the floor of the tray
+let kt=-1;export const heard=[];export function hit(a,b,k,pan=0){if(heard.on)heard.push([a.m,b?b.m:'tray',+k.toFixed(2)]);if(!ac||muted)return;const n=ac.currentTime;if(n-kt<.022)return;kt=n;k=Math.max(.16,Math.min(1,k));ring(a,k,pan);ring(b||TRAYS,k*(b?.8:.75),pan,.003);if(k>.55)noise({d:.09,v:.22*k,f:260,q:.6,t:'lowpass',wet:.08});buzz(k>.5?8:3);}
+export const lift=o=>{buzz(8);noise({d:.3,v:.075,f:900,to:2600,q:.5,a:.1,wet:.3});if(ac)ring(o,.5,0);};
+// the workbench: a small driver, screws on a hard surface, a case that lets go and one that closes, a battery against its spring
+export const unscrew=(p=1)=>{for(let i=0;i<11;i++)noise({d:.018,v:.075*(1-i*.03),f:(2300+i*70)*p,q:2.2,at:i*.052,wet:.12});strike(STEEL,{v:.03,d:.12,at:.58,hit:.5,hf:5200,wet:.2});};
+export const pin=i=>{buzz(4);[0,.09,.15].forEach((q,k)=>strike([[2650,.6],[4180,.4,.7],[6300,.2,.5]],{v:.085/(1+k*1.3),d:.12,p:1+i*.05+k*.03,at:q,hit:.5,hf:6400,wet:.3}));};
+export const crack=()=>{buzz(14);strike(MAT.plastic.f,{v:.24,d:.09,at:.16,hit:1,hf:2400,wet:.25});strike(MAT.plastic.f,{v:.15,d:.07,p:1.2,at:.21,hit:.9,hf:2900,wet:.25});noise({d:.25,v:.04,f:1300,to:700,q:.7,at:.24,wet:.2});};
+export const snap=()=>{buzz(14);strike(MAT.plastic.f,{v:.27,d:.07,p:1.12,hit:1.1,hf:3000,wet:.22});strike(MAT.plastic.f,{v:.16,d:.06,p:.86,at:.028,hit:.6,hf:2000,wet:.22});};
+export const cell=i=>{buzz(9);strike(CHROME,{v:.075,d:.16,p:1.25+i*.05,hit:.7,hf:3600,wet:.22});strike(MAT.plastic.f,{v:.17,d:.06,p:.95,at:.012,hit:.6,hf:2100,wet:.2});for(let k=0;k<4;k++)strike([[1450+k*90,.4],[2900,.2,.6]],{v:.02/(1+k),d:.05,at:.05+k*.035,hit:0,wet:.3});};
+export const toggle=()=>{buzz(9);strike(MAT.plastic.f,{v:.20,d:.045,p:1.5,hit:1.1,hf:3800,wet:.18});strike(MAT.plastic.f,{v:.12,d:.04,p:1.2,at:.03,hit:.7,hf:2800,wet:.18});};
 // a drawer on good runners, with a soft close
 export const drawer=o=>{const d=o?.62:.42;noise({d,v:.15,f:o?240:420,to:o?520:200,q:.7,a:d*.45,wet:.25});noise({d,v:.03,f:2400,to:o?3400:1700,q:1.2,a:d*.4,wet:.3});for(let i=0;i<9;i++)noise({d:.012,v:.022,f:1900+i*60,q:3,at:.05+i*d/11});strike(WOOD,{v:o?.10:.14,d:.24,at:d*.92,hit:.35,hf:700,wet:.3});if(!o)strike(STEEL,{v:.022,d:.35,at:d*.95,hit:.2,wet:.4});setTimeout(()=>buzz(14),d*900);};
 export function held({t='sine',f=440,noisy=false,q=1,lp=0,wet=.15}={}){if(!ac)return{set(){},stop(){}};const g=ac.createGain();g.gain.value=0;bus(g,wet);let src,flt;
